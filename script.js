@@ -2,7 +2,98 @@
 const signupForm = document.querySelector('#signup-form')
 const modalClose = document.querySelector('#modal-close')
 const accountKey = 'testatlas-demo-account'
+const accountsKey = 'testatlas-demo-accounts'
+const enrollmentsKey = 'testatlas-admin-enrollments'
+const messagesKey = 'testatlas-contact-messages'
+const progressKey = 'testatlas-learning-progress'
 let pendingVideo = null
+
+function readLearningState() {
+  try { return JSON.parse(localStorage.getItem(progressKey)) || { courses: [], recentVideos: [], activity: [], tasks: [] } }
+  catch { return { courses: [], recentVideos: [], activity: [], tasks: [] } }
+}
+
+function saveLearningState(state) {
+  try { localStorage.setItem(progressKey, JSON.stringify(state)) } catch {}
+}
+
+function trackActivity(type, detail) {
+  const state = readLearningState()
+  state.activity = [...(state.activity || []), { type, detail, date: new Date().toISOString() }].slice(-100)
+  saveLearningState(state)
+}
+
+function courseDetails() {
+  const slug = location.pathname.split('/').pop()?.replace(/^course-/, '').replace(/\.html$/, '')
+  const title = document.querySelector('.course-body h2')?.textContent?.trim()
+  return slug && title ? { id: slug, title, href: location.pathname.split('/').pop() } : null
+}
+
+function enrollCurrentCourse() {
+  const course = courseDetails()
+  if (!course) return
+  const state = readLearningState()
+  state.courses = state.courses || []
+  if (!state.courses.some(item => item.id === course.id)) {
+    state.courses.push({ ...course, progress: 0, completedLessons: 0, enrolledAt: new Date().toISOString() })
+    state.activity = [...(state.activity || []), { type: 'enrolled', detail: course.title, date: new Date().toISOString() }].slice(-100)
+  }
+  saveLearningState(state)
+  try {
+    const account = JSON.parse(localStorage.getItem(accountKey) || '{}')
+    const enrollments = JSON.parse(localStorage.getItem(enrollmentsKey) || '[]')
+    const identity = account.email || 'guest@local.test'
+    const existing = enrollments.find(item => item.courseId === course.id && item.studentEmail === identity)
+    if (existing) {
+      existing.progress = state.courses.find(item => item.id === course.id)?.progress || 0
+    } else {
+      enrollments.push({ courseId: course.id, courseTitle: course.title, studentName: account.name || 'Guest student', studentEmail: identity, enrolledAt: new Date().toISOString(), progress: 0 })
+    }
+    localStorage.setItem(enrollmentsKey, JSON.stringify(enrollments))
+  } catch {}
+}
+
+function addDashboardNavigation() {
+  const nav = document.querySelector('.topbar nav')
+  if (nav && !nav.querySelector('a[href="dashboard.html"]')) {
+    const link = document.createElement('a')
+    link.href = location.pathname.includes('/blogs/') ? '../dashboard.html' : 'dashboard.html'
+    link.textContent = 'My dashboard'
+    nav.append(link)
+  }
+  if (nav && !nav.querySelector('a[href="admin.html"]')) {
+    const link = document.createElement('a')
+    link.href = location.pathname.includes('/blogs/') ? '../admin.html' : 'admin.html'
+    link.textContent = 'Admin console'
+    nav.append(link)
+  }
+  const course = courseDetails()
+  const facts = document.querySelector('.course-facts')
+  if (course && facts && !document.querySelector('[data-course-enroll]')) {
+    const actions = document.createElement('div')
+    actions.className = 'dashboard-course-actions'
+    actions.innerHTML = '<button class="button button-small" type="button" data-course-enroll>Enroll in course <span>+</span></button><a href="dashboard.html">View learning dashboard →</a>'
+    facts.after(actions)
+    const enrolled = readLearningState().courses?.some(item => item.id === course.id)
+    if (enrolled) actions.querySelector('[data-course-enroll]').textContent = 'Enrolled ✓'
+  }
+}
+
+addDashboardNavigation()
+document.querySelector('[data-course-enroll]')?.addEventListener('click', event => {
+  enrollCurrentCourse()
+  event.currentTarget.textContent = 'Enrolled ✓'
+})
+
+document.addEventListener('click', event => {
+  const video = event.target.closest('.gated-video')
+  if (!video) return
+  const course = courseDetails()
+  const state = readLearningState()
+  state.recentVideos = [{ title: video.dataset.title || 'Course video', course: course?.title || 'QA learning', courseId: course?.id || '', href: course?.href || '', watchedAt: new Date().toISOString() }, ...(state.recentVideos || [])].filter((item, index, list) => list.findIndex(other => other.title === item.title) === index).slice(0, 6)
+  saveLearningState(state)
+  trackActivity('video', video.dataset.title || 'Course video')
+})
 
 function accountExists() {
   try { return Boolean(localStorage.getItem(accountKey)) } catch { return false }
@@ -59,8 +150,26 @@ modal?.addEventListener('click', event => { if (event.target === modal) closeSig
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && modal && !modal.hidden) closeSignup() })
 signupForm?.addEventListener('submit', event => {
   event.preventDefault()
-  const email = new FormData(signupForm).get('email')
-  try { localStorage.setItem(accountKey, JSON.stringify({ email, createdAt: Date.now() })) } catch {}
+  const formData = new FormData(signupForm)
+  const name = formData.get('name')
+  const email = formData.get('email')
+  const account = { name, email, createdAt: Date.now() }
+  try {
+    localStorage.setItem(accountKey, JSON.stringify(account))
+    const accounts = JSON.parse(localStorage.getItem(accountsKey) || '[]')
+    const existingIndex = accounts.findIndex(item => item.email?.toLowerCase() === String(email).toLowerCase())
+    if (existingIndex >= 0) accounts[existingIndex] = { ...accounts[existingIndex], ...account }
+    else accounts.push(account)
+    localStorage.setItem(accountsKey, JSON.stringify(accounts))
+    const enrollments = JSON.parse(localStorage.getItem(enrollmentsKey) || '[]')
+    enrollments.forEach(item => {
+      if (item.studentEmail === 'guest@local.test') {
+        item.studentEmail = String(email).toLowerCase()
+        item.studentName = name || 'Student'
+      }
+    })
+    localStorage.setItem(enrollmentsKey, JSON.stringify(enrollments))
+  } catch {}
   closeSignup()
   unlockTutorials()
   const video = pendingVideo
@@ -85,10 +194,17 @@ document.querySelectorAll('#main-nav a').forEach(link => link.addEventListener('
 
 document.querySelector('#contact-form')?.addEventListener('submit', event => {
   event.preventDefault()
+  const formData = new FormData(event.currentTarget)
+  const message = { name: formData.get('name'), email: formData.get('email'), message: formData.get('message'), receivedAt: new Date().toISOString(), read: false }
+  try {
+    const messages = JSON.parse(localStorage.getItem(messagesKey) || '[]')
+    messages.unshift(message)
+    localStorage.setItem(messagesKey, JSON.stringify(messages))
+  } catch {}
   event.currentTarget.reset()
   const note = document.querySelector('#contact-note')
   if (note) {
-    note.textContent = 'Thanks for reaching out! This demo does not send messages to a server.'
+    note.textContent = 'Thanks for reaching out! Your message is saved in this browser demo.'
     note.classList.add('success-note')
   }
 })

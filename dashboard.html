@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Track your QA learning, course progress, video lessons, assessments, and certificates." />
+  <title>Student Dashboard | TestAtlas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="dashboard.css" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+</head>
+<body class="dashboard-body">
+  <header class="topbar"><a class="logo" href="index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><nav aria-label="Main navigation"><a href="courses.html#course-catalog">All Courses</a><a href="index.html#library">Learning library</a><a href="blog.html">Blog</a><a href="contact.html">Contact</a><a href="dashboard.html" aria-current="page">My dashboard</a></nav><a class="button button-small" href="courses.html#course-catalog">Browse courses <span>↗</span></a></header>
+  <main class="dashboard-shell">
+    <section class="dashboard-welcome"><div><p class="kicker">YOUR LEARNING SPACE</p><h1>Welcome back<span id="student-name"></span>.</h1><p>Pick up where you left off and keep building your QA skills.</p></div><a class="button" href="courses.html#course-catalog">Explore courses <span>→</span></a></section>
+    <section class="dashboard-stats" aria-label="Learning summary"><article><span class="stat-icon">◷</span><div><small>IN PROGRESS</small><strong id="stat-in-progress">0</strong><span>enrolled courses</span></div></article><article><span class="stat-icon">✓</span><div><small>COMPLETED</small><strong id="stat-completed">0</strong><span>courses finished</span></div></article><article><span class="stat-icon">▣</span><div><small>TIME LEARNING</small><strong id="stat-time">0h</strong><span>estimated from activity</span></div></article><article><span class="stat-icon">✦</span><div><small>CERTIFICATES</small><strong id="stat-certificates">0</strong><span>earned</span></div></article></section>
+    <div class="dashboard-columns">
+      <div class="dashboard-primary">
+        <section class="dashboard-panel courses-panel"><div class="panel-heading"><div><p class="kicker">YOUR CLASSROOM</p><h2>Enrolled courses</h2></div><a href="courses.html#course-catalog">Browse all →</a></div><div id="enrolled-courses" class="enrolled-courses"></div></section>
+        <section class="dashboard-panel activity-panel"><div class="panel-heading"><div><p class="kicker">STAY IN A RHYTHM</p><h2>Learning activity</h2></div><span class="activity-range">LAST 7 DAYS</span></div><div id="activity-chart" class="activity-chart" aria-label="Learning activity over the last seven days"></div><p id="activity-summary" class="activity-summary"></p></section>
+        <section class="dashboard-panel recent-panel"><div class="panel-heading"><div><p class="kicker">PICK UP AGAIN</p><h2>Recently watched</h2></div></div><div id="recent-videos" class="recent-videos"></div></section>
+      </div>
+      <aside class="dashboard-aside">
+        <section class="dashboard-panel tasks-panel"><div class="panel-heading"><div><p class="kicker">KEEP MOVING</p><h2>Upcoming work</h2></div></div><div id="upcoming-work"></div></section>
+        <section class="dashboard-panel certificates-panel"><div class="panel-heading"><div><p class="kicker">YOUR ACHIEVEMENTS</p><h2>Certificates</h2></div></div><div id="certificates-list"></div></section>
+        <section class="dashboard-tip"><span>✳</span><div><strong>Small steps add up</strong><p>Complete a lesson from your dashboard to track your progress and activity.</p></div></section>
+      </aside>
+    </div>
+    <p class="dashboard-local-note">Your dashboard data is saved in this browser for this demo.</p>
+  </main>
+  <footer class="footer"><a class="logo" href="index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><span>Curiosity is a quality skill.</span><small>© 2026 TestAtlas Learning</small></footer>
+  <script src="script.js"></script><script src="dashboard.js"></script>
+</body>
+</html>
