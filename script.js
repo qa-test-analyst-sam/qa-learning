@@ -1,4 +1,4 @@
-﻿const modal = document.querySelector('#signup-modal')
+const modal = document.querySelector('#signup-modal')
 const signupForm = document.querySelector('#signup-form')
 const modalClose = document.querySelector('#modal-close')
 const accountKey = 'testatlas-demo-account'
@@ -55,15 +55,15 @@ function enrollCurrentCourse() {
 
 function addDashboardNavigation() {
   const nav = document.querySelector('.topbar nav')
-  if (nav && !nav.querySelector('a[href="dashboard.html"]')) {
+  if (nav && !nav.querySelector('a[data-dashboard-link]')) {
     const link = document.createElement('a')
-    link.href = location.pathname.includes('/blogs/') ? '../dashboard.html' : 'dashboard.html'
+    link.href = location.pathname.includes('/blogs/') || location.pathname.includes('/admin/') ? '../dashboard.html' : 'dashboard.html'; link.dataset.dashboardLink = 'true'
     link.textContent = 'My dashboard'
     nav.append(link)
   }
-  if (nav && !nav.querySelector('a[href="admin.html"]')) {
+  if (nav && !nav.querySelector('a[data-admin-link]')) {
     const link = document.createElement('a')
-    link.href = location.pathname.includes('/blogs/') ? '../admin.html' : 'admin.html'
+    link.href = location.pathname.includes('/admin/') ? './' : location.pathname.includes('/blogs/') ? '../admin/' : 'admin/'; link.dataset.adminLink = 'true'
     link.textContent = 'Admin console'
     nav.append(link)
   }

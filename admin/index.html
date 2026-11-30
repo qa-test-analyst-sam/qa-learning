@@ -8,12 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="../styles.css?v=course-panel-2" />
   <link rel="stylesheet" href="admin.css" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
 </head>
 <body class="admin-body">
-  <header class="topbar"><a class="logo" href="index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><nav aria-label="Main navigation"><a href="courses.html#course-catalog">All Courses</a><a href="dashboard.html">Student dashboard</a><a href="contact.html">Contact</a><a href="admin.html" aria-current="page">Admin console</a></nav><a class="button button-small" href="index.html">View website <span>↗</span></a></header>
+  <header class="topbar"><a class="logo" href="../index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><nav aria-label="Main navigation"><a href="../courses.html#course-catalog">All Courses</a><a href="../dashboard.html">Student dashboard</a><a href="../contact.html">Contact</a><a href="./" data-admin-link="true" aria-current="page">Admin console</a></nav><a class="button button-small" href="../index.html">View website <span>↗</span></a></header>
   <main class="admin-shell">
     <section class="admin-welcome"><div><p class="kicker">TESTATLAS · ADMINISTRATION</p><h1>Admin console</h1><p>Review demo signups, course enrollments, and messages sent through the contact form.</p></div></section>
     <aside class="admin-demo-notice"><strong>Browser demo data</strong><span>This static site has no server or admin sign-in. Records are visible only in the browser where they were submitted.</span></aside>
@@ -22,7 +22,7 @@
     <section class="admin-panel"><div class="admin-panel-head"><div><p class="kicker">COURSE ROSTER</p><h2>Student enrollments</h2></div><input class="admin-search" id="enrollment-search" type="search" placeholder="Search enrollments" aria-label="Search enrollments" /></div><div class="admin-table-wrap"><table><thead><tr><th>STUDENT</th><th>COURSE</th><th>PROGRESS</th><th>ENROLLED</th></tr></thead><tbody id="enrollments-table"></tbody></table></div></section>
     <section class="admin-panel messages-panel"><div class="admin-panel-head"><div><p class="kicker">INBOX</p><h2>Contact us messages</h2></div><label class="admin-filter">Show <select id="message-filter"><option value="all">All messages</option><option value="unread">Unread only</option></select></label></div><div id="messages-list" class="admin-messages"></div></section>
   </main>
-  <footer class="footer"><a class="logo" href="index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><span>Curiosity is a quality skill.</span><small>© 2026 TestAtlas Learning</small></footer>
-  <script src="script.js"></script><script src="admin.js"></script>
+  <footer class="footer"><a class="logo" href="../index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><span>Curiosity is a quality skill.</span><small>© 2026 TestAtlas Learning</small></footer>
+  <script src="../script.js"></script><script src="admin.js"></script>
 </body>
 </html>
