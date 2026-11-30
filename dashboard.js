@@ -119,11 +119,12 @@
       const route = authMode === 'signup' ? '/api/accounts' : '/api/sessions'
       const result = await request(route, { method: 'POST', body: JSON.stringify({ name: data.get('name'), email: data.get('email'), password: data.get('password') }) })
       try { localStorage.setItem('testatlas-server-session', 'active') } catch {}
+      document.dispatchEvent(new CustomEvent('testatlas:account-changed', { detail: { signedIn: true } }))
       await loadDashboard()
     } catch (error) { showAuthError(error.message) }
     finally { submit.disabled = false }
   })
   document.querySelector('#dashboard-auth-switch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'signup' : 'login'))
-  setAuthMode('login')
+  setAuthMode(new URLSearchParams(location.search).get('mode') === 'signup' ? 'signup' : 'login')
   loadDashboard().catch(error => { auth.hidden = false; content.hidden = true; showAuthError(error.message.includes('Sign in') ? '' : 'Database service unavailable. Please try again later.') })
 })()

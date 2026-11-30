@@ -26,25 +26,57 @@ async function enrollCurrentCourse() {
   return true
 }
 
+const siteRoot = location.pathname.includes('/blogs/') ? '../' : ''
 function addDashboardNavigation() {
-  const nav = document.querySelector('.topbar nav')
-  const fromBlogs = location.pathname.includes('/blogs/')
-  const dashboardHref = fromBlogs ? '../dashboard.html' : 'dashboard.html'
-  const existingDashboardLink = nav?.querySelector('a[data-dashboard-link], a[href$="dashboard.html"]')
-  if (nav && !nav.querySelector('.account-menu')) {
-    existingDashboardLink?.remove()
-    const accountMenu = document.createElement('details')
-    accountMenu.className = 'account-menu'
-    accountMenu.innerHTML = `<summary>My Account</summary><div class="account-menu-panel"><a href="${dashboardHref}">My Dashboard</a><a href="#" data-account-logout>Logout</a></div>`
-    nav.append(accountMenu)
-    accountMenu.querySelector('[data-account-logout]').addEventListener('click', async event => {
-      event.preventDefault()
-      accountMenu.open = false
-      try { await apiRequest('/api/logout', { method: 'POST', body: '{}' }) } catch {}
-      try { localStorage.removeItem(sessionKey) } catch {}
-      location.assign(fromBlogs ? '../index.html' : 'index.html')
+  const header = document.querySelector('.topbar')
+  const nav = header?.querySelector('nav')
+  if (!header || !nav) return
+  nav.setAttribute('aria-label', 'Main navigation')
+  nav.replaceChildren(...[
+    ['All Courses', `${siteRoot}courses.html#course-catalog`],
+    ['Learning library', `${siteRoot}index.html#library`],
+    ['Blog', `${siteRoot}blog.html`],
+    ['Contact', `${siteRoot}contact.html`]
+  ].map(([label, href]) => {
+    const link = document.createElement('a')
+    link.textContent = label
+    link.href = href
+    return link
+  }))
+
+  let accountControl = header.querySelector(':scope > .account-control')
+  if (!accountControl) {
+    const existingAction = header.querySelector(':scope > .button')
+    accountControl = document.createElement('div')
+    accountControl.className = 'account-control'
+    if (existingAction) existingAction.replaceWith(accountControl)
+    else header.append(accountControl)
+  }
+  showAccountControl(false)
+
+  function showAccountControl(signedIn) {
+    if (signedIn) {
+      accountControl.innerHTML = `<details class="account-menu"><summary>My Account</summary><div class="account-menu-panel"><a href="${siteRoot}dashboard.html">Dashboard</a><a href="#" data-account-logout>Logout</a></div></details>`
+      accountControl.querySelector('[data-account-logout]').addEventListener('click', async event => {
+        event.preventDefault()
+        try { await apiRequest('/api/logout', { method: 'POST', body: '{}' }) } catch {}
+        try { localStorage.removeItem(sessionKey) } catch {}
+        location.assign(`${siteRoot}index.html`)
+      })
+      return
+    }
+    accountControl.innerHTML = '<button class="button button-small create-account-button" type="button">Create account</button>'
+    accountControl.querySelector('.create-account-button').addEventListener('click', () => {
+      if (modal) openSignup()
+      else location.assign(`${siteRoot}dashboard.html?mode=signup`)
     })
   }
+
+  fetch('/api/me', { credentials: 'same-origin' }).then(response => response.json().then(payload => ({ response, payload }))).then(({ response, payload }) => {
+    showAccountControl(response.ok && Boolean(payload.account))
+  }).catch(() => showAccountControl(false))
+
+  document.addEventListener('testatlas:account-changed', event => showAccountControl(Boolean(event.detail?.signedIn)))
   const course = courseDetails()
   const facts = document.querySelector('.course-facts')
   if (course && facts && !document.querySelector('[data-course-enroll]')) {
@@ -171,6 +203,7 @@ signupForm?.addEventListener('submit', event => {
   const route = authMode === 'signup' ? '/api/accounts' : '/api/sessions'
   apiRequest(route, { method: 'POST', body: JSON.stringify({ name: formData.get('name'), email: formData.get('email'), password: formData.get('password') }) }).then(async result => {
     try { localStorage.setItem(sessionKey, 'active') } catch {}
+    document.dispatchEvent(new CustomEvent('testatlas:account-changed', { detail: { signedIn: true } }))
     unlockTutorials()
     if (pendingEnrollment) {
       pendingEnrollment = false
