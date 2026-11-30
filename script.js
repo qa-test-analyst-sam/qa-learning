@@ -1,26 +1,16 @@
 const modal = document.querySelector('#signup-modal')
 const signupForm = document.querySelector('#signup-form')
 const modalClose = document.querySelector('#modal-close')
-const accountKey = 'testatlas-demo-account'
-const accountsKey = 'testatlas-demo-accounts'
-const enrollmentsKey = 'testatlas-admin-enrollments'
-const messagesKey = 'testatlas-contact-messages'
-const progressKey = 'testatlas-learning-progress'
 let pendingVideo = null
+const sessionKey = 'testatlas-server-session'
+let pendingEnrollment = false
+let authMode = 'signup'
 
-function readLearningState() {
-  try { return JSON.parse(localStorage.getItem(progressKey)) || { courses: [], recentVideos: [], activity: [], tasks: [] } }
-  catch { return { courses: [], recentVideos: [], activity: [], tasks: [] } }
-}
-
-function saveLearningState(state) {
-  try { localStorage.setItem(progressKey, JSON.stringify(state)) } catch {}
-}
-
-function trackActivity(type, detail) {
-  const state = readLearningState()
-  state.activity = [...(state.activity || []), { type, detail, date: new Date().toISOString() }].slice(-100)
-  saveLearningState(state)
+async function apiRequest(path, options = {}) {
+  const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`)
+  return payload
 }
 
 function courseDetails() {
@@ -29,43 +19,31 @@ function courseDetails() {
   return slug && title ? { id: slug, title, href: location.pathname.split('/').pop() } : null
 }
 
-function enrollCurrentCourse() {
+async function enrollCurrentCourse() {
   const course = courseDetails()
-  if (!course) return
-  const state = readLearningState()
-  state.courses = state.courses || []
-  if (!state.courses.some(item => item.id === course.id)) {
-    state.courses.push({ ...course, progress: 0, completedLessons: 0, enrolledAt: new Date().toISOString() })
-    state.activity = [...(state.activity || []), { type: 'enrolled', detail: course.title, date: new Date().toISOString() }].slice(-100)
-  }
-  saveLearningState(state)
-  try {
-    const account = JSON.parse(localStorage.getItem(accountKey) || '{}')
-    const enrollments = JSON.parse(localStorage.getItem(enrollmentsKey) || '[]')
-    const identity = account.email || 'guest@local.test'
-    const existing = enrollments.find(item => item.courseId === course.id && item.studentEmail === identity)
-    if (existing) {
-      existing.progress = state.courses.find(item => item.id === course.id)?.progress || 0
-    } else {
-      enrollments.push({ courseId: course.id, courseTitle: course.title, studentName: account.name || 'Guest student', studentEmail: identity, enrolledAt: new Date().toISOString(), progress: 0 })
-    }
-    localStorage.setItem(enrollmentsKey, JSON.stringify(enrollments))
-  } catch {}
+  if (!course) return false
+  await apiRequest('/api/enrollments', { method: 'POST', body: JSON.stringify({ courseId: course.id, courseTitle: course.title }) })
+  return true
 }
 
 function addDashboardNavigation() {
   const nav = document.querySelector('.topbar nav')
-  if (nav && !nav.querySelector('a[data-dashboard-link]')) {
-    const link = document.createElement('a')
-    link.href = location.pathname.includes('/blogs/') || location.pathname.includes('/admin/') ? '../dashboard.html' : 'dashboard.html'; link.dataset.dashboardLink = 'true'
-    link.textContent = 'My dashboard'
-    nav.append(link)
-  }
-  if (nav && !nav.querySelector('a[data-admin-link]')) {
-    const link = document.createElement('a')
-    link.href = location.pathname.includes('/admin/') ? './' : location.pathname.includes('/blogs/') ? '../admin/' : 'admin/'; link.dataset.adminLink = 'true'
-    link.textContent = 'Admin console'
-    nav.append(link)
+  const fromBlogs = location.pathname.includes('/blogs/')
+  const dashboardHref = fromBlogs ? '../dashboard.html' : 'dashboard.html'
+  const existingDashboardLink = nav?.querySelector('a[data-dashboard-link], a[href$="dashboard.html"]')
+  if (nav && !nav.querySelector('.account-menu')) {
+    existingDashboardLink?.remove()
+    const accountMenu = document.createElement('details')
+    accountMenu.className = 'account-menu'
+    accountMenu.innerHTML = `<summary>My Account</summary><div class="account-menu-panel"><a href="${dashboardHref}">My Dashboard</a><a href="#" data-account-logout>Logout</a></div>`
+    nav.append(accountMenu)
+    accountMenu.querySelector('[data-account-logout]').addEventListener('click', async event => {
+      event.preventDefault()
+      accountMenu.open = false
+      try { await apiRequest('/api/logout', { method: 'POST', body: '{}' }) } catch {}
+      try { localStorage.removeItem(sessionKey) } catch {}
+      location.assign(fromBlogs ? '../index.html' : 'index.html')
+    })
   }
   const course = courseDetails()
   const facts = document.querySelector('.course-facts')
@@ -74,34 +52,67 @@ function addDashboardNavigation() {
     actions.className = 'dashboard-course-actions'
     actions.innerHTML = '<button class="button button-small" type="button" data-course-enroll>Enroll in course <span>+</span></button><a href="dashboard.html">View learning dashboard →</a>'
     facts.after(actions)
-    const enrolled = readLearningState().courses?.some(item => item.id === course.id)
-    if (enrolled) actions.querySelector('[data-course-enroll]').textContent = 'Enrolled ✓'
   }
 }
 
 addDashboardNavigation()
-document.querySelector('[data-course-enroll]')?.addEventListener('click', event => {
-  enrollCurrentCourse()
-  event.currentTarget.textContent = 'Enrolled ✓'
-})
-
-document.addEventListener('click', event => {
-  const video = event.target.closest('.gated-video')
-  if (!video) return
-  const course = courseDetails()
-  const state = readLearningState()
-  state.recentVideos = [{ title: video.dataset.title || 'Course video', course: course?.title || 'QA learning', courseId: course?.id || '', href: course?.href || '', watchedAt: new Date().toISOString() }, ...(state.recentVideos || [])].filter((item, index, list) => list.findIndex(other => other.title === item.title) === index).slice(0, 6)
-  saveLearningState(state)
-  trackActivity('video', video.dataset.title || 'Course video')
+document.querySelector('[data-course-enroll]')?.addEventListener('click', async event => {
+  const button = event.currentTarget
+  button.disabled = true
+  try {
+    await enrollCurrentCourse()
+    button.textContent = 'Enrolled ✓'
+  } catch (error) {
+    button.disabled = false
+    pendingEnrollment = true
+    openSignup()
+    if (!error.message.includes('Sign in') && !error.message.includes('Create an account')) showAuthMessage(error.message)
+  }
 })
 
 function accountExists() {
-  try { return Boolean(localStorage.getItem(accountKey)) } catch { return false }
+  try { return localStorage.getItem(sessionKey) === 'active' } catch { return false }
+}
+
+function showAuthMessage(message) {
+  const form = document.querySelector('#signup-form')
+  if (!form) return
+  let note = form.querySelector('.auth-message')
+  if (!note) {
+    note = document.createElement('p')
+    note.className = 'auth-message'
+    note.setAttribute('role', 'status')
+    form.prepend(note)
+  }
+  note.textContent = message
+}
+
+function setAuthMode(mode) {
+  authMode = mode
+  const title = document.querySelector('#signup-title')
+  const nameInput = document.querySelector('#signup-name')
+  const nameLabel = document.querySelector('label[for="signup-name"]')
+  const password = document.querySelector('#signup-password')
+  const submit = signupForm?.querySelector('button[type="submit"]')
+  const switcher = signupForm?.querySelector('.auth-switch')
+  const description = document.querySelector('.signup-description')
+  if (title) title.textContent = mode === 'signup' ? 'Create your free account' : 'Sign in to your account'
+  if (description) description.textContent = mode === 'signup' ? 'Create an account to enroll in courses and save your learning progress.' : 'Sign in to continue learning with your saved courses and progress.'
+  if (nameInput) { nameInput.required = mode === 'signup'; nameInput.hidden = mode === 'login' }
+  if (nameLabel) nameLabel.hidden = mode === 'login'
+  if (password) password.minLength = mode === 'signup' ? 8 : 1
+  const passwordLabel = document.querySelector('label[for="signup-password"]')
+  if (passwordLabel) passwordLabel.textContent = mode === 'signup' ? 'Create a password' : 'Password'
+  if (submit) submit.innerHTML = mode === 'signup' ? 'Create account <span>→</span>' : 'Sign in <span>→</span>'
+  if (switcher) switcher.textContent = mode === 'signup' ? 'Already have an account? Sign in' : 'New to TestAtlas? Create an account'
+  const note = signupForm?.querySelector('.auth-message')
+  if (note) note.textContent = ''
 }
 
 function openSignup() {
-  if (accountExists() || !modal) return
+  if (!modal) return
   modal.hidden = false
+  setAuthMode('signup')
   document.body.style.overflow = 'hidden'
   document.querySelector('#signup-name')?.focus()
 }
@@ -117,6 +128,10 @@ function videoUrl(button) {
 }
 
 function openVideo(button) {
+  if (accountExists()) {
+    const course = courseDetails()
+    apiRequest('/api/videos/recent', { method: 'POST', body: JSON.stringify({ title: button.dataset.title || 'Course video', courseId: course?.id || '', courseTitle: course?.title || 'QA learning', courseHref: course?.href || '' }) }).catch(() => {})
+  }
   const videoWindow = window.open(videoUrl(button), '_blank')
   if (videoWindow) videoWindow.opener = null
   else window.location.assign(videoUrl(button))
@@ -151,31 +166,40 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && mo
 signupForm?.addEventListener('submit', event => {
   event.preventDefault()
   const formData = new FormData(signupForm)
-  const name = formData.get('name')
-  const email = formData.get('email')
-  const account = { name, email, createdAt: Date.now() }
-  try {
-    localStorage.setItem(accountKey, JSON.stringify(account))
-    const accounts = JSON.parse(localStorage.getItem(accountsKey) || '[]')
-    const existingIndex = accounts.findIndex(item => item.email?.toLowerCase() === String(email).toLowerCase())
-    if (existingIndex >= 0) accounts[existingIndex] = { ...accounts[existingIndex], ...account }
-    else accounts.push(account)
-    localStorage.setItem(accountsKey, JSON.stringify(accounts))
-    const enrollments = JSON.parse(localStorage.getItem(enrollmentsKey) || '[]')
-    enrollments.forEach(item => {
-      if (item.studentEmail === 'guest@local.test') {
-        item.studentEmail = String(email).toLowerCase()
-        item.studentName = name || 'Student'
+  const button = signupForm.querySelector('button[type="submit"]')
+  if (button) button.disabled = true
+  const route = authMode === 'signup' ? '/api/accounts' : '/api/sessions'
+  apiRequest(route, { method: 'POST', body: JSON.stringify({ name: formData.get('name'), email: formData.get('email'), password: formData.get('password') }) }).then(async result => {
+    try { localStorage.setItem(sessionKey, 'active') } catch {}
+    unlockTutorials()
+    if (pendingEnrollment) {
+      pendingEnrollment = false
+      try {
+        await enrollCurrentCourse()
+        const enrollButton = document.querySelector('[data-course-enroll]')
+        if (enrollButton) { enrollButton.disabled = false; enrollButton.textContent = 'Enrolled ✓' }
+      } catch (error) {
+        showAuthMessage(error.message)
+        return
       }
-    })
-    localStorage.setItem(enrollmentsKey, JSON.stringify(enrollments))
-  } catch {}
-  closeSignup()
-  unlockTutorials()
-  const video = pendingVideo
-  pendingVideo = null
-  if (video) openVideo(video)
+    }
+    closeSignup()
+    const video = pendingVideo
+    pendingVideo = null
+    if (video) openVideo(video)
+  }).catch(error => {
+    showAuthMessage(error.message)
+    if (error.message.includes('already exists')) setAuthMode('login')
+  }).finally(() => { if (button) button.disabled = false })
 })
+if (signupForm && !signupForm.querySelector('.auth-switch')) {
+  const switcher = document.createElement('button')
+  switcher.type = 'button'
+  switcher.className = 'auth-switch'
+  switcher.textContent = 'Already have an account? Sign in'
+  switcher.addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'login' : 'signup'))
+  signupForm.append(switcher)
+}
 if (accountExists()) unlockTutorials()
 
 const menuToggle = document.querySelector('#menu-toggle')
@@ -194,19 +218,13 @@ document.querySelectorAll('#main-nav a').forEach(link => link.addEventListener('
 
 document.querySelector('#contact-form')?.addEventListener('submit', event => {
   event.preventDefault()
-  const formData = new FormData(event.currentTarget)
-  const message = { name: formData.get('name'), email: formData.get('email'), message: formData.get('message'), receivedAt: new Date().toISOString(), read: false }
-  try {
-    const messages = JSON.parse(localStorage.getItem(messagesKey) || '[]')
-    messages.unshift(message)
-    localStorage.setItem(messagesKey, JSON.stringify(messages))
-  } catch {}
-  event.currentTarget.reset()
+  const form = event.currentTarget
+  const formData = new FormData(form)
   const note = document.querySelector('#contact-note')
-  if (note) {
-    note.textContent = 'Thanks for reaching out! Your message is saved in this browser demo.'
-    note.classList.add('success-note')
-  }
+  apiRequest('/api/contact', { method: 'POST', body: JSON.stringify({ name: formData.get('name'), email: formData.get('email'), message: formData.get('message') }) }).then(() => {
+    form.reset()
+    if (note) { note.textContent = 'Thanks for reaching out! Your message has been sent.'; note.classList.add('success-note') }
+  }).catch(error => { if (note) { note.textContent = error.message; note.classList.add('error-note') } })
 })
 
 const chatPanel = document.querySelector('#chat-panel')
