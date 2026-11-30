@@ -1,90 +1,98 @@
 (() => {
-  const keys = {
-    accounts: 'testatlas-demo-accounts',
-    activeAccount: 'testatlas-demo-account',
-    enrollments: 'testatlas-admin-enrollments',
-    progress: 'testatlas-learning-progress',
-    messages: 'testatlas-contact-messages'
-  }
-  const read = key => {
-    try { return JSON.parse(localStorage.getItem(key)) || [] } catch { return [] }
-  }
-  const write = (key, value) => {
-    try { localStorage.setItem(key, JSON.stringify(value)) } catch {}
-  }
+  let overview = { accounts: [], enrollments: [], messages: [] }
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
-  let accounts = read(keys.accounts)
-  let activeAccount = null
-  try { activeAccount = JSON.parse(localStorage.getItem(keys.activeAccount) || 'null') } catch {}
-  if (activeAccount?.email && !accounts.some(item => item.email?.toLowerCase() === activeAccount.email.toLowerCase())) {
-    accounts.push(activeAccount)
-    write(keys.accounts, accounts)
+  const loginPanel = document.querySelector('#admin-login-panel')
+  const loginForm = document.querySelector('#admin-login-form')
+  const content = [...document.querySelectorAll('[data-admin-content]')]
+  const message = document.querySelector('#admin-login-message')
+
+  async function request(path, options = {}) {
+    const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } })
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) throw Object.assign(new Error(payload.error || `Request failed (${response.status})`), { status: response.status })
+    return payload
   }
 
-  let enrollments = read(keys.enrollments)
-  let progress = {}
-  try { progress = JSON.parse(localStorage.getItem(keys.progress) || '{}') } catch {}
-  const progressCourses = progress.courses || []
-  progressCourses.forEach(course => {
-    const email = activeAccount?.email || 'guest@local.test'
-    const existing = enrollments.find(item => item.courseId === course.id && item.studentEmail === email)
-    if (existing) existing.progress = course.progress || 0
-    else enrollments.push({ courseId: course.id, courseTitle: course.title, studentName: activeAccount?.name || 'Guest student', studentEmail: email, enrolledAt: course.enrolledAt || new Date().toISOString(), progress: course.progress || 0 })
-  })
-  write(keys.enrollments, enrollments)
-  let messages = read(keys.messages)
-
-  document.querySelector('#admin-account-count').textContent = accounts.length
-  document.querySelector('#admin-enrollment-count').textContent = enrollments.length
-  document.querySelector('#admin-message-count').textContent = messages.length
-  document.querySelector('#admin-unread-count').textContent = `${messages.filter(item => !item.read).length} unread`
+  function showLogin(show, text = '') {
+    loginPanel.hidden = !show
+    content.forEach(section => { section.hidden = show })
+    if (message) message.textContent = text
+  }
 
   function renderAccounts() {
     const query = document.querySelector('#student-search').value.trim().toLowerCase()
     const tbody = document.querySelector('#students-table')
-    const filtered = accounts.filter(account => {
-      const courses = enrollments.filter(item => item.studentEmail?.toLowerCase() === account.email?.toLowerCase()).map(item => item.courseTitle).join(' ')
-      return `${account.name || ''} ${account.email || ''} ${courses}`.toLowerCase().includes(query)
+    const accounts = overview.accounts.filter(account => account.role === 'student').filter(account => {
+      const courses = overview.enrollments.filter(item => item.account_id === account.id).map(item => item.course_title).join(' ')
+      return `${account.name} ${account.email} ${courses}`.toLowerCase().includes(query)
     })
-    tbody.innerHTML = filtered.length ? filtered.map(account => {
-      const courses = enrollments.filter(item => item.studentEmail?.toLowerCase() === account.email?.toLowerCase())
-      const joined = account.createdAt ? new Date(account.createdAt).toLocaleDateString() : '—'
-      return `<tr><td><span class="admin-student-name">${escapeHtml(account.name || 'Student')}</span></td><td>${escapeHtml(account.email)}</td><td>${courses.length ? `<div class="admin-course-pills">${courses.map(item => `<span class="admin-course-pill">${escapeHtml(item.courseTitle)}</span>`).join('')}</div>` : '<span class="admin-subline">No enrollments yet</span>'}</td><td>${escapeHtml(joined)}</td></tr>`
-    }).join('') : '<tr><td colspan="4" class="admin-empty">No matching student accounts.</td></tr>'
+    tbody.innerHTML = accounts.length ? accounts.map(account => {
+      const courses = overview.enrollments.filter(item => item.account_id === account.id)
+      const joined = account.created_at ? new Date(account.created_at).toLocaleDateString() : '—'
+      return `<tr><td><span class="admin-student-name">${escapeHtml(account.name)}</span>${account.role === 'admin' ? '<span class="admin-subline">Administrator</span>' : ''}</td><td>${escapeHtml(account.email)}</td><td>${courses.length ? `<div class="admin-course-pills">${courses.map(item => `<span class="admin-course-pill">${escapeHtml(item.course_title)}</span>`).join('')}</div>` : '<span class="admin-subline">No enrollments yet</span>'}</td><td>${escapeHtml(joined)}</td></tr>`
+    }).join('') : `<tr><td colspan="4" class="admin-empty">${overview.accounts.some(account => account.role === 'student') ? 'No matching student accounts.' : 'No student accounts are stored in this server database yet. Older browser-only accounts are not available here.'}</td></tr>`
   }
 
   function renderEnrollments() {
     const query = document.querySelector('#enrollment-search').value.trim().toLowerCase()
     const tbody = document.querySelector('#enrollments-table')
-    const filtered = enrollments.filter(item => `${item.studentName || ''} ${item.studentEmail || ''} ${item.courseTitle || ''}`.toLowerCase().includes(query))
-    tbody.innerHTML = filtered.length ? filtered.map(item => {
+    const enrollments = overview.enrollments.filter(item => `${item.student_name} ${item.student_email} ${item.course_title}`.toLowerCase().includes(query))
+    tbody.innerHTML = enrollments.length ? enrollments.map(item => {
       const percent = Math.max(0, Math.min(100, Number(item.progress) || 0))
-      return `<tr><td><span class="admin-student-name">${escapeHtml(item.studentName || 'Student')}</span><span class="admin-subline">${escapeHtml(item.studentEmail)}</span></td><td>${escapeHtml(item.courseTitle)}</td><td><div class="admin-progress"><div class="admin-progress-track"><span style="width:${percent}%"></span></div><strong>${percent}%</strong></div></td><td>${escapeHtml(item.enrolledAt ? new Date(item.enrolledAt).toLocaleDateString() : '—')}</td></tr>`
+      return `<tr><td><span class="admin-student-name">${escapeHtml(item.student_name)}</span><span class="admin-subline">${escapeHtml(item.student_email)}</span></td><td>${escapeHtml(item.course_title)}</td><td><div class="admin-progress"><div class="admin-progress-track"><span style="width:${percent}%"></span></div><strong>${percent}%</strong></div></td><td>${escapeHtml(item.enrolled_at ? new Date(item.enrolled_at).toLocaleDateString() : '—')}</td></tr>`
     }).join('') : '<tr><td colspan="4" class="admin-empty">No matching enrollments yet.</td></tr>'
   }
 
   function renderMessages() {
     const filter = document.querySelector('#message-filter').value
     const list = document.querySelector('#messages-list')
-    const filtered = messages.filter(message => filter === 'all' || !message.read)
-    list.innerHTML = filtered.length ? filtered.map((message, index) => {
-      const key = `${message.receivedAt || ''}|${message.email || ''}`
-      return `<article class="admin-message ${message.read ? '' : 'unread'}"><div><div class="admin-message-head"><strong>${escapeHtml(message.name || 'Website visitor')}</strong><a href="mailto:${escapeHtml(message.email)}">${escapeHtml(message.email)}</a><time>${escapeHtml(message.receivedAt ? new Date(message.receivedAt).toLocaleString() : '')}</time>${message.read ? '' : '<span class="message-state">UNREAD</span>'}</div><p>${escapeHtml(message.message)}</p></div><button type="button" data-message-key="${escapeHtml(key)}">${message.read ? 'Mark unread' : 'Mark read'}</button></article>`
-    }).join('') : '<div class="admin-empty">No contact messages yet.</div>'
-    list.querySelectorAll('[data-message-key]').forEach(button => button.addEventListener('click', () => {
-      const key = button.dataset.messageKey
-      const message = messages.find(item => `${item.receivedAt || ''}|${item.email || ''}` === key)
-      if (message) message.read = !message.read
-      write(keys.messages, messages)
-      document.querySelector('#admin-unread-count').textContent = `${messages.filter(item => !item.read).length} unread`
-      renderMessages()
+    const messages = overview.messages.filter(item => filter === 'all' || !item.is_read)
+    document.querySelector('#admin-message-count').textContent = overview.messages.length
+    document.querySelector('#admin-unread-count').textContent = `${overview.messages.filter(item => !item.is_read).length} unread`
+    list.innerHTML = messages.length ? messages.map(item => `<article class="admin-message ${item.is_read ? '' : 'unread'}"><div><div class="admin-message-head"><strong>${escapeHtml(item.name)}</strong><a href="mailto:${escapeHtml(item.email)}">${escapeHtml(item.email)}</a><time>${escapeHtml(item.received_at ? new Date(item.received_at).toLocaleString() : '')}</time>${item.is_read ? '' : '<span class="message-state">UNREAD</span>'}</div><p>${escapeHtml(item.message)}</p></div><button type="button" data-message-id="${item.id}" data-read-state="${item.is_read ? 'true' : 'false'}">${item.is_read ? 'Mark unread' : 'Mark read'}</button></article>`).join('') : '<div class="admin-empty">No contact messages yet.</div>'
+    list.querySelectorAll('[data-message-id]').forEach(button => button.addEventListener('click', async () => {
+      try {
+        const isRead = button.dataset.readState !== 'true'
+        await request(`/api/admin/messages/${button.dataset.messageId}`, { method: 'PUT', body: JSON.stringify({ read: isRead }) })
+        await loadOverview()
+      } catch (error) { if (message) message.textContent = error.message }
     }))
   }
+
+  function render() {
+    document.querySelector('#admin-account-count').textContent = overview.accounts.filter(item => item.role === 'student').length
+    document.querySelector('#admin-enrollment-count').textContent = overview.enrollments.length
+    renderAccounts()
+    renderEnrollments()
+    renderMessages()
+  }
+
+  async function loadOverview() {
+    const result = await request('/api/admin/overview')
+    overview = result
+    showLogin(false)
+    render()
+  }
+
+  loginForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    const button = loginForm.querySelector('button[type="submit"]')
+    button.disabled = true
+    const formData = new FormData(loginForm)
+    try {
+      await request('/api/admin/sessions', { method: 'POST', body: JSON.stringify({ email: formData.get('email'), password: formData.get('password') }) })
+      loginForm.reset()
+      await loadOverview()
+    } catch (error) {
+      if (message) message.textContent = error.message
+    } finally { button.disabled = false }
+  })
 
   document.querySelector('#student-search').addEventListener('input', renderAccounts)
   document.querySelector('#enrollment-search').addEventListener('input', renderEnrollments)
   document.querySelector('#message-filter').addEventListener('change', renderMessages)
-  renderAccounts()
-  renderEnrollments()
-  renderMessages()
+  loadOverview().catch(error => {
+    if (error.status === 401) showLogin(true)
+    else showLogin(true, 'Database API is unavailable. Start the TestAtlas server or deploy the site with its API.')
+  })
 })()

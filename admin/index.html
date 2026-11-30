@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="Local TestAtlas admin console for demo accounts, enrollments, and contact messages." />
+  <meta name="description" content="TestAtlas admin console for database accounts, enrollments, and contact messages." />
   <title>Admin Console | TestAtlas</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,16 +13,19 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
 </head>
 <body class="admin-body">
-  <header class="topbar"><a class="logo" href="../index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><nav aria-label="Main navigation"><a href="../courses.html#course-catalog">All Courses</a><a href="../dashboard.html">Student dashboard</a><a href="../contact.html">Contact</a><a href="./" data-admin-link="true" aria-current="page">Admin console</a></nav><a class="button button-small" href="../index.html">View website <span>↗</span></a></header>
-  <main class="admin-shell">
-    <section class="admin-welcome"><div><p class="kicker">TESTATLAS · ADMINISTRATION</p><h1>Admin console</h1><p>Review demo signups, course enrollments, and messages sent through the contact form.</p></div></section>
-    <aside class="admin-demo-notice"><strong>Browser demo data</strong><span>This static site has no server or admin sign-in. Records are visible only in the browser where they were submitted.</span></aside>
-    <section class="admin-metrics" aria-label="Admin overview"><article><small>STUDENT ACCOUNTS</small><strong id="admin-account-count">0</strong><span>registered in this browser</span></article><article><small>ENROLLMENTS</small><strong id="admin-enrollment-count">0</strong><span>course registrations</span></article><article><small>CONTACT MESSAGES</small><strong id="admin-message-count">0</strong><span id="admin-unread-count">0 unread</span></article></section>
-    <section class="admin-panel"><div class="admin-panel-head"><div><p class="kicker">LEARNER DIRECTORY</p><h2>Signed-up accounts</h2></div><input class="admin-search" id="student-search" type="search" placeholder="Search students" aria-label="Search student accounts" /></div><div class="admin-table-wrap"><table><thead><tr><th>STUDENT</th><th>EMAIL</th><th>ENROLLED COURSES</th><th>JOINED</th></tr></thead><tbody id="students-table"></tbody></table></div></section>
-    <section class="admin-panel"><div class="admin-panel-head"><div><p class="kicker">COURSE ROSTER</p><h2>Student enrollments</h2></div><input class="admin-search" id="enrollment-search" type="search" placeholder="Search enrollments" aria-label="Search enrollments" /></div><div class="admin-table-wrap"><table><thead><tr><th>STUDENT</th><th>COURSE</th><th>PROGRESS</th><th>ENROLLED</th></tr></thead><tbody id="enrollments-table"></tbody></table></div></section>
-    <section class="admin-panel messages-panel"><div class="admin-panel-head"><div><p class="kicker">INBOX</p><h2>Contact us messages</h2></div><label class="admin-filter">Show <select id="message-filter"><option value="all">All messages</option><option value="unread">Unread only</option></select></label></div><div id="messages-list" class="admin-messages"></div></section>
+  <header class="admin-topbar"><a class="logo" href="./"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span><span class="admin-brand-label">ADMIN</span></a><a class="admin-exit" href="../index.html">Exit admin</a></header>
+  <div class="admin-layout">
+    <aside class="admin-sidebar"><p>ADMIN MENU</p><nav class="admin-nav" aria-label="Admin navigation"><a href="#admin-overview">Overview</a><a href="#admin-students">Student accounts</a><a href="#admin-enrollments">Enrollments</a><a href="#admin-messages">Messages</a></nav></aside>
+    <main class="admin-shell">
+    <section class="admin-welcome"><div><p class="kicker">TESTATLAS · ADMINISTRATION</p><h1>Admin console</h1><p>Review registered accounts, course enrollments, and messages submitted through the contact form.</p></div></section>
+    <aside class="admin-demo-notice"><strong>SQLite database</strong><span>Records are stored in the TestAtlas database. Sign in with the configured admin credentials to view them.</span></aside>
+    <section class="admin-panel admin-login-panel" id="admin-login-panel" hidden><p class="kicker">SECURE ADMIN ACCESS</p><h2>Sign in to the admin console</h2><p class="admin-login-help">Use the admin credentials configured for the database server.</p><form id="admin-login-form"><label for="admin-email">Admin email</label><input id="admin-email" name="email" type="email" required autocomplete="username" /><label for="admin-password">Password</label><input id="admin-password" name="password" type="password" required autocomplete="current-password" /><button class="button" type="submit">Sign in <span>→</span></button><p id="admin-login-message" class="error-note" role="status"></p></form></section><section class="admin-metrics" id="admin-overview" data-admin-content aria-label="Admin overview" hidden><article><small>STUDENT ACCOUNTS</small><strong id="admin-account-count">0</strong><span>student accounts in the database</span></article><article><small>ENROLLMENTS</small><strong id="admin-enrollment-count">0</strong><span>course registrations</span></article><article><small>CONTACT MESSAGES</small><strong id="admin-message-count">0</strong><span id="admin-unread-count">0 unread</span></article></section>
+    <section class="admin-panel" id="admin-students" data-admin-content hidden><div class="admin-panel-head"><div><p class="kicker">LEARNER DIRECTORY</p><h2>Signed-up accounts</h2></div><input class="admin-search" id="student-search" type="search" placeholder="Search students" aria-label="Search student accounts" /></div><div class="admin-table-wrap"><table><thead><tr><th>STUDENT</th><th>EMAIL</th><th>ENROLLED COURSES</th><th>JOINED</th></tr></thead><tbody id="students-table"></tbody></table></div></section>
+    <section class="admin-panel" id="admin-enrollments" data-admin-content hidden><div class="admin-panel-head"><div><p class="kicker">COURSE ROSTER</p><h2>Student enrollments</h2></div><input class="admin-search" id="enrollment-search" type="search" placeholder="Search enrollments" aria-label="Search enrollments" /></div><div class="admin-table-wrap"><table><thead><tr><th>STUDENT</th><th>COURSE</th><th>PROGRESS</th><th>ENROLLED</th></tr></thead><tbody id="enrollments-table"></tbody></table></div></section>
+    <section class="admin-panel messages-panel" id="admin-messages" data-admin-content hidden><div class="admin-panel-head"><div><p class="kicker">INBOX</p><h2>Contact us messages</h2></div><label class="admin-filter">Show <select id="message-filter"><option value="all">All messages</option><option value="unread">Unread only</option></select></label></div><div id="messages-list" class="admin-messages"></div></section>
   </main>
+  </div>
   <footer class="footer"><a class="logo" href="../index.html"><span class="logo-mark">T</span> testatlas<span class="logo-dot">.</span></a><span>Curiosity is a quality skill.</span><small>© 2026 TestAtlas Learning</small></footer>
-  <script src="../script.js"></script><script src="admin.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>
