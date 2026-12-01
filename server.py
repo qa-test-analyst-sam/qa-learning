@@ -465,7 +465,8 @@ class TestAtlasHandler(BaseHTTPRequestHandler):
                 accounts = [dict(row) for row in db.execute("SELECT id,name,email,role,created_at FROM accounts ORDER BY created_at DESC")]
                 enrollments = [dict(row) for row in db.execute("SELECT e.id, e.course_id, e.course_title, e.progress, e.enrolled_at, a.id AS account_id, a.name AS student_name, a.email AS student_email FROM enrollments e JOIN accounts a ON a.id=e.account_id ORDER BY e.enrolled_at DESC")]
                 messages = [dict(row) for row in db.execute("SELECT id,name,email,message,is_read,received_at FROM contact_messages ORDER BY received_at DESC")]
-            self.send_json(HTTPStatus.OK, {"accounts": accounts, "enrollments": enrollments, "messages": messages})
+                counts = dict(db.execute("SELECT (SELECT COUNT(*) FROM courses) AS courses,(SELECT COUNT(*) FROM courses WHERE status='published') AS published_courses,(SELECT COUNT(*) FROM assignments) AS assignments,(SELECT COUNT(*) FROM assignment_submissions WHERE status='submitted') AS pending_submissions,(SELECT COUNT(*) FROM certificates) AS certificates").fetchone())
+            self.send_json(HTTPStatus.OK, {"accounts": accounts, "enrollments": enrollments, "messages": messages, "counts": counts})
             return
         if path.startswith("/api/"):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found"})

@@ -1,5 +1,5 @@
 (() => {
-  let overview = { accounts: [], enrollments: [], messages: [] }
+  let overview = { accounts: [], enrollments: [], messages: [], counts: {} }
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
   const loginPanel = document.querySelector('#admin-login-panel')
   const loginForm = document.querySelector('#admin-login-form')
@@ -62,6 +62,12 @@
   function render() {
     document.querySelector('#admin-account-count').textContent = overview.accounts.filter(item => item.role === 'student').length
     document.querySelector('#admin-enrollment-count').textContent = overview.enrollments.length
+    const counts = overview.counts || {}
+    document.querySelector('#admin-course-count').textContent = counts.courses || 0
+    document.querySelector('#admin-course-detail').textContent = `${counts.published_courses || 0} published`
+    document.querySelector('#admin-assignment-count').textContent = counts.assignments || 0
+    document.querySelector('#admin-submission-count').textContent = counts.pending_submissions || 0
+    document.querySelector('#admin-certificate-count').textContent = counts.certificates || 0
     renderAccounts()
     renderEnrollments()
     renderMessages()

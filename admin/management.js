@@ -19,8 +19,8 @@
   }
 
   async function refresh() {
-    const [courses, assignments, certificates, reports] = await Promise.all([
-      request('/api/admin/courses'), request('/api/admin/assignments'), request('/api/admin/certificates'), request('/api/admin/reports')
+    const [courses, assignments, certificates, reports, overview] = await Promise.all([
+      request('/api/admin/courses'), request('/api/admin/assignments'), request('/api/admin/certificates'), request('/api/admin/reports'), request('/api/admin/overview')
     ])
     state.courses = courses.courses || []
     state.assignments = assignments.assignments || []
@@ -29,6 +29,7 @@
     state.students = certificates.students || []
     state.reports = reports.reports || []
     render()
+    document.dispatchEvent(new CustomEvent('testatlas:overview-updated', { detail: overview }))
   }
 
   function render() {
