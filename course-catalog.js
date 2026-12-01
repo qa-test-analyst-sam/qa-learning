@@ -2,7 +2,7 @@
   const catalog = document.querySelector('#course-catalog')
   if (!catalog) return
 
-  const cards = [...catalog.querySelectorAll('.course-catalog-card')]
+  let cards = [...catalog.querySelectorAll('.course-catalog-card')]
   const search = document.querySelector('#course-search')
   const topic = document.querySelector('#course-topic')
   const difficulty = document.querySelector('#course-difficulty')
@@ -10,21 +10,51 @@
   const reset = document.querySelector('#course-filter-reset')
   const count = document.querySelector('#course-filter-count')
   const empty = document.querySelector('#course-filter-empty')
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
 
-  const tools = [...new Set(cards.flatMap(card => (card.dataset.tools || '').split('|').filter(Boolean)))].sort((a, b) => a.localeCompare(b))
-  cards.forEach(card => {
+  const topicNames = new Map([...topic.options].map(option => [option.value, option.textContent]))
+  function addLevelBadge(card) {
     const level = document.createElement('span')
     level.className = `course-level course-level-${card.dataset.difficulty}`
     level.textContent = `${card.dataset.difficulty} level`
     card.querySelector('.kicker')?.before(level)
-  })
+  }
+  cards.forEach(addLevelBadge)
 
-  tools.forEach(name => {
-    const option = document.createElement('option')
-    option.value = name.toLocaleLowerCase()
-    option.textContent = name
-    tool.append(option)
-  })
+  function refreshFilterOptions() {
+    const chosenTool = tool.value
+    const tools = [...new Set(cards.flatMap(card => (card.dataset.tools || '').split('|').filter(Boolean)))].sort((a, b) => a.localeCompare(b))
+    tool.innerHTML = '<option value="">All tools</option>' + tools.map(name => `<option value="${escapeHtml(name.toLocaleLowerCase())}">${escapeHtml(name)}</option>`).join('')
+    if (tools.some(name => name.toLocaleLowerCase() === chosenTool)) tool.value = chosenTool
+  }
+  refreshFilterOptions()
+
+  fetch('/api/courses', { credentials: 'same-origin' }).then(response => response.ok ? response.json() : { courses: [] }).then(({ courses = [] }) => {
+    courses.forEach(course => {
+      if (catalog.querySelector(`[data-course-id="${CSS.escape(course.id)}"], a[href$="course-${CSS.escape(course.id)}.html"]`)) return
+      const topicId = (course.topic || 'other').toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-')
+      if (!topicNames.has(topicId)) {
+        const option = document.createElement('option')
+        option.value = topicId
+        option.textContent = course.topic || 'Other'
+        topic.append(option)
+        topicNames.set(topicId, option.textContent)
+      }
+      const card = document.createElement('a')
+      card.className = 'course-catalog-card'
+      card.href = `course-view.html?course=${encodeURIComponent(course.id)}`
+      card.dataset.courseId = course.id
+      card.dataset.topic = topicId
+      card.dataset.difficulty = course.difficulty
+      card.dataset.tools = (course.tools || '').split(',').map(value => value.trim()).filter(Boolean).join('|')
+      card.innerHTML = `<img src="images/test-automation.svg" alt="" loading="lazy" /><span class="kicker">${escapeHtml(course.topic || 'QA COURSE')}</span><h2>${escapeHtml(course.title)}</h2><p>${escapeHtml(course.description || '')}</p><span class="catalog-link">Open course &rarr;</span>`
+      addLevelBadge(card)
+      catalog.append(card)
+    })
+    cards = [...catalog.querySelectorAll('.course-catalog-card')]
+    refreshFilterOptions()
+    filterCourses()
+  }).catch(() => {})
 
   const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
 

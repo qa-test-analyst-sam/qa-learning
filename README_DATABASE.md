@@ -14,7 +14,7 @@ python server.py
 
 Open `http://localhost:8000`. The server creates `data/testatlas.sqlite3`. The admin console is at `/admin/`.
 
-To preserve data on a server host, set `TESTATLAS_DB_PATH` to a path on that host's persistent disk. Do not put the database file in the Git repository.
+To preserve data on a server host, set `TESTATLAS_DB_PATH` to a path on that host's persistent disk. Uploaded lesson materials are stored in an `uploads` directory beside the database by default; set `TESTATLAS_UPLOAD_DIR` if they need a separate persistent path. Do not put the database file or uploads in the Git repository.
 
 ## Hosting
 
@@ -31,6 +31,10 @@ Do not use an ephemeral filesystem for the SQLite path: its contents can be lost
 - Existing browser-only demo records cannot be securely migrated because earlier versions did not retain password credentials. Students must create database-backed accounts; contact messages submitted before this API was running are not in the database.
 
 The server uses only Python's standard library and SQLite, so no `pip install` step is required.
+
+## Admin course management
+
+The admin console can create, edit, publish, or unpublish courses; organize modules and lessons; attach PDF, DOC/DOCX, PPT/PPTX, and MP4/WEBM/MOV materials (up to 100 MB per file); and create lesson quizzes and course assignments. Admins can enroll students, update progress, review and grade assignment submissions, issue completion certificates, and view course performance reports. Students access published course lessons, quizzes, assignments, and issued certificates through the course pages and dashboard.
 
 ## Container deployment
 

@@ -39,8 +39,8 @@
     const enrollments = overview.enrollments.filter(item => `${item.student_name} ${item.student_email} ${item.course_title}`.toLowerCase().includes(query))
     tbody.innerHTML = enrollments.length ? enrollments.map(item => {
       const percent = Math.max(0, Math.min(100, Number(item.progress) || 0))
-      return `<tr><td><span class="admin-student-name">${escapeHtml(item.student_name)}</span><span class="admin-subline">${escapeHtml(item.student_email)}</span></td><td>${escapeHtml(item.course_title)}</td><td><div class="admin-progress"><div class="admin-progress-track"><span style="width:${percent}%"></span></div><strong>${percent}%</strong></div></td><td>${escapeHtml(item.enrolled_at ? new Date(item.enrolled_at).toLocaleDateString() : '—')}</td></tr>`
-    }).join('') : '<tr><td colspan="4" class="admin-empty">No matching enrollments yet.</td></tr>'
+      return `<tr><td><span class="admin-student-name">${escapeHtml(item.student_name)}</span><span class="admin-subline">${escapeHtml(item.student_email)}</span></td><td>${escapeHtml(item.course_title)}</td><td><form class="progress-edit" data-enrollment-progress="${item.id}"><input type="number" name="progress" min="0" max="100" value="${percent}" aria-label="Progress percent" /><span>%</span><button type="submit">Save</button></form></td><td>${escapeHtml(item.enrolled_at ? new Date(item.enrolled_at).toLocaleDateString() : "�")}</td><td><button type="button" class="text-action danger" data-enrollment-delete="${item.id}">Remove</button></td></tr>`
+    }).join('') : '<tr><td colspan="5" class="admin-empty">No matching enrollments yet.</td></tr>'
   }
 
   function renderMessages() {
@@ -72,6 +72,7 @@
     overview = result
     showLogin(false)
     render()
+    document.dispatchEvent(new CustomEvent('testatlas:admin-ready'))
   }
 
   loginForm.addEventListener('submit', async event => {
@@ -88,6 +89,7 @@
     } finally { button.disabled = false }
   })
 
+  document.addEventListener('testatlas:overview-updated', event => { overview = event.detail; render() })
   document.querySelector('#student-search').addEventListener('input', renderAccounts)
   document.querySelector('#enrollment-search').addEventListener('input', renderEnrollments)
   document.querySelector('#message-filter').addEventListener('change', renderMessages)

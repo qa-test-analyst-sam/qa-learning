@@ -4,7 +4,7 @@
   const authMessage = document.querySelector('#dashboard-auth-message')
   const content = document.querySelector('#student-content')
   let authMode = 'login'
-  let dashboard = { courses: [], activity: [], recentVideos: [] }
+  let dashboard = { courses: [], activity: [], recentVideos: [], assignments: [], certificates: [] }
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
   async function request(path, options = {}) {
@@ -53,7 +53,7 @@
     list.innerHTML = dashboard.courses.map(course => {
       const progress = Math.max(0, Math.min(100, Number(course.progress) || 0))
       const nextLesson = Math.min(5, Math.floor(progress / 20) + 1)
-      const href = `course-${encodeURIComponent(course.id)}.html`
+      const href = course.href || `course-${encodeURIComponent(course.id)}.html`
       return `<article class="enrolled-course"><div class="course-card-mark">${escapeHtml((course.title || 'Q').slice(0, 1))}</div><div class="enrolled-course-main"><div class="enrolled-course-title"><div><span class="course-status">${progress >= 100 ? 'COMPLETED' : 'IN PROGRESS'}</span><h3>${escapeHtml(course.title)}</h3></div><strong>${progress}%</strong></div><div class="progress-track"><span style="width:${progress}%"></span></div><div class="course-card-actions">${progress >= 100 ? `<a class="text-button" href="${href}">Review course →</a>` : `<a class="button button-small" href="${href}#course-videos">Continue learning <span>→</span></a><button class="lesson-complete-button" type="button" data-complete-course="${escapeHtml(course.id)}">Mark lesson ${nextLesson} complete</button>`}</div></div></article>`
     }).join('')
     list.querySelectorAll('[data-complete-course]').forEach(button => button.addEventListener('click', async () => {
@@ -89,9 +89,25 @@
   }
 
   function renderCertificates() {
-    const complete = dashboard.courses.filter(course => course.progress >= 100)
     const list = document.querySelector('#certificates-list')
-    list.innerHTML = complete.length ? complete.map(course => `<article class="certificate-item"><span>✦</span><div><strong>${escapeHtml(course.title)}</strong><small>Course completion certificate</small></div><span class="certificate-earned">EARNED</span></article>`).join('') : '<div class="certificate-empty"><span>✦</span><p>Finish a course to earn your first certificate.</p></div>'
+    document.querySelector('#stat-certificates').textContent = (dashboard.certificates || []).length
+    list.innerHTML = dashboard.certificates?.length ? dashboard.certificates.map(item => `<article class="certificate-item"><span>CERT</span><div><strong><a href="certificate.html?certificate=${encodeURIComponent(item.certificate_no)}">${escapeHtml(item.course_title)}</a></strong><small>${escapeHtml(item.certificate_no)} - ${escapeHtml(item.issued_at ? new Date(item.issued_at).toLocaleDateString() : '')}</small></div><span class="certificate-earned">ISSUED</span></article>`).join('') : '<div class="certificate-empty"><span>CERT</span><p>Complete a course to earn a certificate.</p></div>'
+  }
+
+  function renderAssignments() {
+    const assignments = dashboard.assignments || []
+    const container = document.querySelector('#student-assignments')
+    if (!container) return
+    container.innerHTML = assignments.length ? assignments.map(item => `<article class="student-assignment"><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.course_title)}${item.due_date ? ` � Due ${escapeHtml(item.due_date)}` : ''}</small><p>${escapeHtml(item.instructions)}</p>${item.status === 'reviewed' ? `<p class="assignment-feedback">Grade: ${escapeHtml(item.grade)} � ${escapeHtml(item.feedback)}</p>` : ''}</div>${item.status === 'reviewed' ? '<span class="course-status">REVIEWED</span>' : `<form data-assignment-submit="${item.id}"><textarea name="response" rows="3" required maxlength="20000" placeholder="Write your assignment response">${escapeHtml(item.response || '')}</textarea><button class="button button-small" type="submit">${item.status === 'submitted' ? 'Update submission' : 'Submit assignment'}</button></form>`}</article>`).join('') : '<p class="empty-inline">There are no assignments for your enrolled courses right now.</p>'
+    container.querySelectorAll('[data-assignment-submit]').forEach(form => form.addEventListener('submit', async event => {
+      event.preventDefault()
+      const button = form.querySelector('button')
+      button.disabled = true
+      try {
+        await request(`/api/assignments/${form.dataset.assignmentSubmit}/submissions`, { method: 'POST', body: JSON.stringify({ response: new FormData(form).get('response') }) })
+        await loadDashboard()
+      } catch (error) { showAuthError(error.message); button.disabled = false }
+    }))
   }
 
   function renderActivity() {
@@ -108,7 +124,7 @@
     document.querySelector('#activity-summary').textContent = `${dashboard.activity.length} learning actions recorded in the last 30 days.`
   }
 
-  function render() { renderCourses(); renderRecent(); renderTasks(); renderCertificates(); renderActivity() }
+  function render() { renderCourses(); renderRecent(); renderTasks(); renderCertificates(); renderActivity(); renderAssignments() }
 
   authForm.addEventListener('submit', async event => {
     event.preventDefault()
