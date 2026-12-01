@@ -5,6 +5,29 @@
   const loginForm = document.querySelector('#admin-login-form')
   const content = [...document.querySelectorAll('[data-admin-content]')]
   const message = document.querySelector('#admin-login-message')
+  const pageNotice = document.querySelector('#admin-demo-notice')
+  const pageTitles = { 'admin-overview': 'Admin dashboard', 'admin-courses': 'Courses', 'admin-students': 'Students', 'admin-enrollments': 'Enrollments', 'admin-assignments': 'Assignments', 'admin-certificates': 'Certificates', 'admin-reports': 'Course reports', 'admin-messages': 'Messages' }
+  const pageDescriptions = { 'admin-overview': 'Platform activity at a glance.', 'admin-courses': 'Create courses and organize modules, lessons, materials, and quizzes.', 'admin-students': 'Review student accounts and their course registrations.', 'admin-enrollments': 'Enroll students and update their course progress.', 'admin-assignments': 'Create assignments and review student submissions.', 'admin-certificates': 'Issue and manage course completion certificates.', 'admin-reports': 'Review enrollment, progress, assignment, and quiz performance.', 'admin-messages': 'Read and manage messages sent through the public contact form.' }
+  const activePage = () => {
+    const requested = new URLSearchParams(location.search).get('page')
+    const pageId = requested ? `admin-${requested}` : 'admin-overview'
+    return pageTitles[pageId] ? pageId : 'admin-overview'
+  }
+
+  function showPage() {
+    const pageId = activePage()
+    content.forEach(section => { section.hidden = section.id !== pageId })
+    if (pageNotice) pageNotice.hidden = pageId !== 'admin-overview'
+    document.querySelector('#admin-page-title').textContent = pageTitles[pageId]
+    document.querySelector('#admin-page-description').textContent = pageDescriptions[pageId]
+    document.querySelectorAll('.admin-nav a').forEach(link => {
+      const linkPage = new URL(link.href).searchParams.get('page') || 'overview'
+      const selected = linkPage === pageId.replace('admin-', '')
+      link.classList.toggle('active', selected)
+      if (selected) link.setAttribute('aria-current', 'page')
+      else link.removeAttribute('aria-current')
+    })
+  }
 
   async function request(path, options = {}) {
     const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } })
@@ -15,7 +38,9 @@
 
   function showLogin(show, text = '') {
     loginPanel.hidden = !show
-    content.forEach(section => { section.hidden = show })
+    if (show) content.forEach(section => { section.hidden = true })
+    else showPage()
+    if (pageNotice) pageNotice.hidden = show || activePage() !== 'admin-overview'
     if (message) message.textContent = text
   }
 
