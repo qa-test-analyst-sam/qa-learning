@@ -449,12 +449,12 @@ class TestAtlasHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "Sign in to view your dashboard"})
                 return
             with db_connect() as db:
-                enrollments = [dict(row) for row in db.execute("SELECT course_id AS id, course_title AS title, progress, enrolled_at, updated_at FROM enrollments WHERE account_id=? ORDER BY updated_at DESC", (account["id"],))]
+                enrollments = [dict(row) for row in db.execute("SELECT e.course_id AS id,c.title,e.progress,e.enrolled_at,e.updated_at FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.account_id=? AND c.status='published' ORDER BY e.updated_at DESC", (account["id"],))]
                 activity = [dict(row) for row in db.execute("SELECT activity_type AS type, detail, created_at AS date FROM learning_activity WHERE account_id=? AND created_at >= datetime('now','-30 days') ORDER BY id DESC LIMIT 100", (account["id"],))]
                 videos = [dict(row) for row in db.execute("SELECT title,course_title AS course,course_id AS courseId,course_href AS href,watched_at AS watchedAt FROM recent_videos WHERE account_id=? ORDER BY watched_at DESC LIMIT 6", (account["id"],))]
                 assignments = [dict(row) for row in db.execute("SELECT a.id,a.title,a.instructions,a.due_date,c.title AS course_title,s.status,s.grade,s.feedback,s.response FROM assignments a JOIN courses c ON c.id=a.course_id JOIN enrollments e ON e.course_id=a.course_id AND e.account_id=? LEFT JOIN assignment_submissions s ON s.assignment_id=a.id AND s.account_id=? WHERE c.status='published' ORDER BY a.due_date,a.id", (account["id"], account["id"]))]
                 certificates = [dict(row) for row in db.execute("SELECT x.certificate_no,x.issued_at,c.title AS course_title FROM certificates x JOIN courses c ON c.id=x.course_id WHERE x.account_id=? ORDER BY x.issued_at DESC", (account["id"],))]
-                enrollments = [dict(row, href=(f"course-view.html?course={row['id']}" if db.execute("SELECT 1 FROM courses WHERE id=?", (row["id"],)).fetchone() else f"course-{row['id']}.html")) for row in enrollments]
+                enrollments = [dict(row, href=f"course-view.html?course={row['id']}") for row in enrollments]
             self.send_json(HTTPStatus.OK, {"account": {"name": account["name"], "email": account["email"]}, "courses": enrollments, "activity": activity, "recentVideos": videos, "assignments": assignments, "certificates": certificates})
             return
         if path == "/api/admin/overview":
